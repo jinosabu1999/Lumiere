@@ -1113,6 +1113,19 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,[tabindex]:focus
 @media (max-width:560px){ .wh{width:74px;height:74px} .wheel .rng{width:96px} .wheels{gap:8px} }
 #maskRows{display:flex;flex-direction:column;gap:2px}
 
+/* ---------- M3 Expressive · settings actions (medium filled-tonal buttons) ---------- */
+.exActs{display:flex;flex-direction:column;gap:10px}
+.exBtn{position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:56px;padding:0 24px;border:0;border-radius:999px;
+  background:var(--s4);color:var(--tx);font-family:var(--sans);font-size:16px;font-weight:600;letter-spacing:.005em;line-height:24px;white-space:nowrap;
+  transition:border-radius .42s var(--spring),transform .2s var(--spring),background-color .22s var(--ease),color .22s var(--ease)}
+.exBtn .ico{width:24px;height:24px;flex:none;stroke-width:1.7}
+.exBtn::before{content:"";position:absolute;inset:0;z-index:-1;background:currentColor;opacity:0;transition:opacity .2s var(--ease)}   /* state layer */
+.exBtn:hover::before{opacity:.08}
+.exBtn:active{border-radius:16px;transform:scale(.985)}                 /* press: the pill morphs into a rounded rectangle */
+.exBtn:active::before{opacity:.12}
+.exBtn.err{background:rgba(255,120,90,.13);color:var(--err)}
+.exBtn.err.danger{background:#ff7a5c;color:#2b0c04;border-radius:16px}  /* armed: filled error, holds the pressed shape */
+
 </style>
 </head>
 <body>
@@ -1510,7 +1523,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,[tabindex]:focus
     <div id="cpSV"><div class="cpDot" id="cpSVDot"></div></div>
     <div class="cpBar" id="cpHue"><div class="cpDot" id="cpHueDot"></div></div>
     <div>
-      <div class="lbl" style="margin-bottom:10px"><span>Atelier palette</span></div>
+      <div class="lbl" style="margin-bottom:10px"><span>Lumiere palette</span></div>
       <div class="cpPal" id="cpPal"></div>
     </div>
     <div id="cpRecentWrap">
@@ -1524,7 +1537,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,[tabindex]:focus
 <!-- ============ SETTINGS SHEET ============ -->
 <div class="sheet" id="setSheet" role="dialog" aria-label="Settings">
   <div class="grab"></div>
-  <div class="shHead"><h2>The <em>Atelier</em></h2><button class="hbtn" data-close><svg class="ico"><use href="#i-x"/></svg></button></div>
+  <div class="shHead"><h2>Lumiere <em>settings</em></h2><button class="hbtn" data-close><svg class="ico"><use href="#i-x"/></svg></button></div>
   <div class="shBody">
     <div>
       <div class="lbl" style="margin-bottom:12px"><span>Accent finish</span></div>
@@ -1544,8 +1557,10 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,[tabindex]:focus
       <div class="lbl" style="margin-bottom:8px"><span>Default print resolution</span></div>
       <div class="seg" id="defDpiSeg"></div>
     </div>
-    <button class="btn ghost full" id="setClear"><svg class="ico"><use href="#i-trash"/></svg>Clear saved session</button>
-    <button class="btn ghost full" id="setReset"><svg class="ico"><use href="#i-reset"/></svg>Reset Lumiere</button>
+    <div class="exActs">
+      <button class="exBtn" id="setClear"><svg class="ico"><use href="#i-trash"/></svg>Clear saved session</button>
+      <button class="exBtn err" id="setReset"><svg class="ico"><use href="#i-reset"/></svg>Reset Lumiere</button>
+    </div>
     <div>
       <div class="lbl" style="margin-bottom:12px"><span>Keyboard shortcuts</span></div>
       <div class="kbd">
@@ -3776,7 +3791,7 @@ const PAL_CMDS=[
   {t:'Toggle crop guides',k:'grid thirds',h:'G',run:()=>{PREF.guides=!PREF.guides;savePrefs();applyPrefs();syncSettings();toast(PREF.guides?'Guides on':'Guides off','check')}},
   {t:'Hide / show UI',k:'clean fullscreen lights out',h:'H',run:()=>toggleUI()},
   {t:'All shortcuts & gestures',k:'help keyboard touch',h:'?',run:()=>openSheet('kbd')},
-  {t:'Settings',k:'atelier preferences accent autosave',h:'',run:()=>openSheet('set')}
+  {t:'Settings',k:'lumiere settings preferences accent autosave',h:'',run:()=>openSheet('set')}
 ];
 function palFilter(q){
   q=(q||'').trim().toLowerCase();
@@ -4341,6 +4356,6 @@ window.__lumiere={get S(){return S},get splitOn(){return splitOn}};
 enhanceAll();$$('input[type=range]').forEach(rangeFill);setTab('resize');
 })();
 </script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a674ede3e9251e83',t:'MTc5NjgyODk0OQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a674ede3e9251e83',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
-</body>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a674fee4ee687fcb',t:'MTc5NjgyOTY0NQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a674fee4ee687fcb',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
