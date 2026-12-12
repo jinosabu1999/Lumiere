@@ -178,6 +178,23 @@ body.persping #cropDim{opacity:.2}
   touch-action:none;cursor:grab;transition:transform .15s var(--ease)}
 .ph::after{content:"";width:11px;height:11px;border-radius:50%;background:var(--grad)}
 .ph:active,.ph.drag{transform:scale(1.18);box-shadow:0 3px 12px rgba(0,0,0,.65),0 0 0 8px rgba(var(--ga),.22)}
+/* Settings › Larger overlay handles: the touch area and the visible grip both grow, the centre stays on the same spot */
+body.bigH .hd{width:48px;height:48px}
+body.bigH .hd::before{width:24px;height:24px;border-width:4px}
+body.bigH .hd.knw{left:-17px;top:-17px}body.bigH .hd.knw::before{left:12px;top:12px}
+body.bigH .hd.kne{right:-17px;top:-17px}body.bigH .hd.kne::before{right:12px;top:12px}
+body.bigH .hd.ksw{left:-17px;bottom:-17px}body.bigH .hd.ksw::before{left:12px;bottom:12px}
+body.bigH .hd.kse{right:-17px;bottom:-17px}body.bigH .hd.kse::before{right:12px;bottom:12px}
+body.bigH .he.kn,body.bigH .he.ks{height:40px}
+body.bigH .he.kn{top:-20px}body.bigH .he.ks{bottom:-20px}
+body.bigH .he.kn::before,body.bigH .he.ks::before{top:17px;width:36px;height:6px;margin-left:-18px}
+body.bigH .he.ke,body.bigH .he.kw{width:40px}
+body.bigH .he.kw{left:-20px}body.bigH .he.ke{right:-20px}
+body.bigH .he.ke::before,body.bigH .he.kw::before{left:17px;height:36px;width:6px;margin-top:-18px}
+body.bigH .ph{width:48px;height:48px;margin:-24px 0 0 -24px}
+body.bigH .ph::after{width:15px;height:15px}
+body.bigH #redSel .rh{right:-18px;bottom:-18px;width:36px;height:36px}
+body.bigH #redSel .rh::before{width:10px;height:10px}
 .cropDims{position:absolute;left:50%;bottom:-30px;transform:translateX(-50%);font-size:10.5px;background:rgba(0,0,0,.75);padding:3px 8px;border-radius:99px;color:var(--g1);white-space:nowrap;pointer-events:none;font-variant-numeric:tabular-nums}
 #vp{overflow:visible}
 
@@ -2203,9 +2220,10 @@ function sampleLut(lut,r,g,b){
   let x=(r-mn[0])/((mx[0]-mn[0])||1),y=(g-mn[1])/((mx[1]-mn[1])||1),z=(b-mn[2])/((mx[2]-mn[2])||1);
   x=clamp(x,0,1);y=clamp(y,0,1);z=clamp(z,0,1);
   const s=lut.size-1,d=lut.data;
-  if(lut.dim===1){
-    const xf=x*s,x0=xf|0,x1=Math.min(s,x0+1),t=xf-x0,o0=x0*3,o1=x1*3;
-    return[(d[o0]+(d[o1]-d[o0])*t)*255,(d[o0+1]+(d[o1+1]-d[o0+1])*t)*255,(d[o0+2]+(d[o1+2]-d[o0+2])*t)*255];
+  if(lut.dim===1){   /* 1D .cube: every channel is looked up on its own (it used to read all three from the red input) */
+    const f=[x*s,y*s,z*s],out=[0,0,0];
+    for(let k=0;k<3;k++){const x0=f[k]|0,x1=Math.min(s,x0+1),t=f[k]-x0,o0=x0*3+k,o1=x1*3+k;out[k]=(d[o0]+(d[o1]-d[o0])*t)*255}
+    return out;
   }
   const xf=x*s,yf=y*s,zf=z*s,N=lut.size;
   const x0=xf|0,y0=yf|0,z0=zf|0,x1=Math.min(s,x0+1),y1=Math.min(s,y0+1),z1=Math.min(s,z0+1);
@@ -2471,7 +2489,8 @@ void main(){
     for(int i=0;i<6;i++){float df=abs(hh-uHslC[i].x);if(df>180.)df=360.-df;if(df>=uHslC[i].y)continue;float wt=.5+.5*cos(${PI}*df/uHslC[i].y);dh+=wt*uHsl[i].x;ds+=wt*uHsl[i].y;dl+=wt*uHsl[i].z;}
     hh=mod(hh+dh*.6+360.,360.);ss=clamp(ss*(1.+ds/100.),0.,1.);ll=clamp(ll+dl/100.*.4,0.,1.);c=hsl2rgb(hh,ss,ll);}
   if(uGradeOn>0){float Y=clamp(dot(c,vec3(.2126,.7152,.0722))/255.,0.,1.);
-    float sh=Y<.5?pow(1.-Y*2.,2.):0.,hi=Y>.5?pow(Y*2.-1.,2.):0.,mid=pow(1.-abs(Y-.5)*2.,2.);
+    float ws1=1.-Y*2.,ws2=Y*2.-1.,ws3=1.-abs(Y-.5)*2.;   /* squares by multiplication: pow(0.,2.) is a NaN on some WebGL2 drivers */
+    float sh=Y<.5?ws1*ws1:0.,hi=Y>.5?ws2*ws2:0.,mid=ws3*ws3;
     if((uGradeOn&1)!=0){mixc(uGrade[0].x,uGrade[0].y,sh);mixc(uGrade[1].x,uGrade[1].y,mid);mixc(uGrade[2].x,uGrade[2].y,hi);}
     if((uGradeOn&2)!=0){float wts[3]=float[3](sh,mid,hi);
       for(int i=0;i<3;i++){float wt=wts[i];if(wt<.002)continue;vec3 w=uWheel[i];if(w.y!=0.)mixc(w.x,w.y,wt);if(w.z!=0.)c+=w.z/100.*wt*46.;}}}
@@ -2479,7 +2498,11 @@ void main(){
     if(uMask2.x>.5){float a0=uMask2.y;d=abs((p.x-uMask.x)*uMask2.w*-sin(a0)+(p.y-uMask.y)*cos(a0));}else{d=length(vec2((p.x-uMask.x)*uMask2.w,p.y-uMask.y));}
     float rr=max(.02,uMask.z),m=1.-smoothstep(rr*(1.-uMask.w*.9),rr,d);if(uMask2.z>.5)m=1.-m;
     if(m>.003){c*=pow(2.,uMaskAdj.x/100.*m);float t=uMaskAdj.y/100.*m*40.;c.r+=t;c.b-=t;float l=dot(c,vec3(.2126,.7152,.0722)),k=1.+uMaskAdj.z/100.*m;c=l+(c-l)*k;}}
-  if(uLutK>0.){vec3 q=clamp(c,0.,255.)/255.;vec3 x=clamp((q-uCubeMin)*uCubeInv,0.,1.)*(uCubeDims-1.);c=c+(texture(uCube,(x+.5)/uCubeDims).rgb*255.-c)*uLutK;}
+  if(uLutK>0.){vec3 q=clamp(c,0.,255.)/255.;vec3 t=clamp((q-uCubeMin)*uCubeInv,0.,1.);vec3 l;
+    if(uCubeDims.y<1.5){vec3 u=(t*(uCubeDims.x-1.)+.5)/uCubeDims.x;   /* 1D .cube: every channel runs through its own curve */
+      l=vec3(textureLod(uCube,vec3(u.x,.5,.5),0.).r,textureLod(uCube,vec3(u.y,.5,.5),0.).g,textureLod(uCube,vec3(u.z,.5,.5),0.).b);}
+    else{vec3 x=t*(uCubeDims-1.);l=texture(uCube,(x+.5)/uCubeDims).rgb;}
+    c=c+(l*255.-c)*uLutK;}
   if(uRepN>0){vec3 q=clamp(c,0.,255.);float mx=max(q.r,max(q.g,q.b)),mn=min(q.r,min(q.g,q.b)),dd=mx-mn;
     if(dd>.5){float l=(mx+mn)/510.,s=l>.5?dd/(510.-mx-mn):dd/(mx+mn);
       float hh=mx==q.r?mod((q.g-q.b)/dd,6.):mx==q.g?(q.b-q.r)/dd+2.:(q.r-q.g)/dd+4.;hh*=60.;if(hh<0.)hh+=360.;
@@ -3089,6 +3112,21 @@ function schedule(){if(!raf)raf=requestAnimationFrame(()=>{raf=0;render()})}
 function previewMax(){const r=vp.getBoundingClientRect(),dpr=Math.min(2,window.devicePixelRatio||1);const fast=PREF.quality==='fast';
   return clamp(Math.max(r.width,r.height)*dpr*renderZ*(fast?.6:1),fast?320:600,fast?(renderZ>1?1900:1100):(renderZ>1?3400:1800))}
 function fit(w,h,m){const s=Math.min(1,m/Math.max(w,h));return{w:Math.max(1,Math.round(w*s)),h:Math.max(1,Math.round(h*s))}}
+/* Transparency check. The top-left pixel alone missed PNGs whose corner happens to be opaque, so the
+   picture is sampled on a grid instead (nearest-neighbour, so small clear areas are not averaged away). */
+let alphaCv=null;
+function detectAlpha(cv){
+  try{
+    const w=cv.width,h=cv.height;if(!w||!h)return false;
+    const k=Math.min(1,640/Math.max(w,h)),aw=Math.max(1,Math.round(w*k)),ah=Math.max(1,Math.round(h*k));
+    if(!alphaCv)alphaCv=mk(aw,ah);else if(alphaCv.width!==aw||alphaCv.height!==ah){alphaCv.width=aw;alphaCv.height=ah}
+    const x=alphaCv.getContext('2d',{willReadFrequently:true});
+    x.imageSmoothingEnabled=false;x.clearRect(0,0,aw,ah);x.drawImage(cv,0,0,aw,ah);
+    const d=x.getImageData(0,0,aw,ah).data;
+    for(let i=3;i<d.length;i+=4)if(d[i]<250)return true;
+    return false;
+  }catch(e){return false}
+}
 let lastFinal=null,lastBefore=null,lastWork=null,histoT=0;
 function render(){
   if(!img)return;
@@ -3110,7 +3148,7 @@ function render(){
   else final=warped;
   if(view.width!==dims.w||view.height!==dims.h){view.width=dims.w;view.height=dims.h}
   lastFinal=final;lastBefore=geoCache.c;paintView();
-  try{hasAlpha=final.getContext('2d',{willReadFrequently:true}).getImageData(0,0,1,1).data[3]<250}catch(e){hasAlpha=false}
+  hasAlpha=detectAlpha(final);
   wrap.classList.toggle('alpha',hasAlpha);
   if(tab==='adjust'&&!comparing){
     if(gpu&&GLX.hist)drawHisto(GLX.hist);
@@ -3126,7 +3164,7 @@ function drawHisto(d){
   drawHisto.t=performance.now();
   const hc=$('#histo');if(!hc||!d)return;
   const R=new Uint32Array(256),G=new Uint32Array(256),B=new Uint32Array(256),L=new Uint32Array(256),step=Math.max(4,Math.floor(d.length/4/60000))*4;
-  for(let i=0;i<d.length;i+=step){R[d[i]]++;G[d[i+1]]++;B[d[i+2]]++;L[(.2126*d[i]+.7152*d[i+1]+.0722*d[i+2])|0]++}
+  for(let i=0;i<d.length;i+=step){if(d[i+3]<8)continue;R[d[i]]++;G[d[i+1]]++;B[d[i+2]]++;L[(.2126*d[i]+.7152*d[i+1]+.0722*d[i+2])|0]++}
   const x=hc.getContext('2d'),HW=hc.width,HH=hc.height;x.clearRect(0,0,HW,HH);
   let mx=1;for(let i=2;i<254;i++)mx=Math.max(mx,R[i],G[i],B[i]);
   const draw=(A,col)=>{x.beginPath();x.moveTo(0,HH);for(let i=0;i<256;i++){const v=Math.min(1,Math.sqrt(A[i]/mx));x.lineTo(i/255*HW,HH-v*(HH-8))}x.lineTo(HW,HH);x.closePath();x.fillStyle=col;x.fill()};
@@ -3196,7 +3234,8 @@ function updUndo(){const u=hi<=0,r=hi>=hist.length-1;
 function undo(){if(hi>0){hi--;S=JSON.parse(hist[hi]);afterHistory();hap('undo');toast('Undone','undo')}}
 function redo(){if(hi<hist.length-1){hi++;S=JSON.parse(hist[hi]);afterHistory();hap('redo');toast('Redone','redo')}}
 function afterHistory(){if(selText>=S.texts.length)selText=S.texts.length-1;if(selRed>=S.redacts.length)selRed=S.redacts.length-1;
-  if(adjGroup==='wheels'||adjGroup==='mask'||adjGroup==='replace')buildAdjRows();   /* these rows hold on to state objects */
+  if(adjGroup==='wheels'||adjGroup==='replace')buildAdjRows();   /* these rows hold on to state objects */
+  if(adjGroup==='mask'&&maskSig!==((S.adj._mask||{}).type))buildAdjRows();   /* mask rows read the state at call time; only the Angle row depends on the type */
   updUndo();syncUI();schedule()}
 /* ---------- History timeline: drag the playhead to move through every edit ---------- */
 const scrubT=$('#scrubTrack'),scrubC=$('#scrubTicks'),scrubHead=$('#scrubHead'),scrubB=$('#scrubLab b'),scrubS=$('#scrubLab span');
@@ -3245,11 +3284,13 @@ function loadFile(file,opts={}){
       if(im.naturalWidth*im.naturalHeight>4e6&&im.decode)await im.decode().catch(()=>{});   /* decode the big one off the main thread */
       proxy=await makeProxy(im,file,2400);
     }catch(e){console.error(e)}
-    setImage(im,file.name||'image',file.size,file.type||'image/png',proxy);loader(false);
-    if(opts.second)await setSecond(opts.second.im,opts.second.name,null,true,opts.second.blob);else IDB.del('img2').catch(()=>{});
-    if(opts.state){S=hydrate(opts.state);hist=[];hi=-1;commit();geoCache.key='';syncUI();schedule();toast('Welcome back — session restored','check')}
-    else{saveImage(file);if(PREF.autoEnh)requestAnimationFrame(autoEnhance)}};
-  im.onerror=()=>{loader(false);toast('Unsupported format — try JPG, PNG or WEBP','x')};
+    try{
+      setImage(im,file.name||'image',file.size,file.type||'image/png',proxy);loader(false);clearResume();
+      if(opts.second)await setSecond(opts.second.im,opts.second.name,null,true,opts.second.blob);else IDB.del('img2').catch(()=>{});
+      if(opts.state){S=hydrate(opts.state);hist=[];hi=-1;commit();geoCache.key='';syncUI();schedule();toast('Welcome back — session restored','check')}
+      else{saveImage(file);if(PREF.autoEnh)requestAnimationFrame(autoEnhance)}
+    }finally{URL.revokeObjectURL(url)}   /* the picture is in memory now: the blob URL is not needed any more */};
+  im.onerror=()=>{URL.revokeObjectURL(url);loader(false);toast('Unsupported format — try JPG, PNG or WEBP','x')};
   im.src=url;
 }
 function setImage(im,name,size,type,proxy){
@@ -3386,7 +3427,7 @@ const FX_ROWS={
 };
 const fxFmt=(k,v)=>(k==='scale'||k==='r'||k==='feather')?v+'%':(k==='rot'||k==='range'||k==='dh')?(v>0?'+':'')+v+'°':(k==='ds'||k==='dl')&&v>0?'+'+v:String(v);
 const fxSigNow=()=>adjGroup==='relight'?'light':adjGroup==='double'?'double|'+S.dbl.key+'|'+S.dbl.mask.type+'|'+(dblImg?1:0):adjGroup==='replace'?'replace|'+S.adj._repl.length:'';
-let fxSig='';
+let fxSig='',maskSig='';
 function fxRows(sel,defs,get,set){
   const el=$(sel);if(!el)return;
   el.innerHTML=defs.map(d=>`<div class="arow fxrow" data-k="${d[0]}"><span class="ai">${ico(d[2])}</span><span class="an">${d[1]}</span><div class="rng"><input type="range" min="${d[3]}" max="${d[4]}" step="${d[5]}"></div><b title="Tap to reset">0</b></div>`).join('');
@@ -3395,7 +3436,7 @@ function fxRows(sel,defs,get,set){
     row._show=show;show();
     inp.addEventListener('input',()=>{const v=+inp.value;set(k,v);rangeFill(inp);val.textContent=fxFmt(k,v);row.classList.toggle('mod',v!==df);schedule()});
     inp.addEventListener('change',()=>{commit();syncUI()});
-    const zero=()=>{hapticSnap();set(k,df);commit();syncUI();schedule()};
+const zero=()=>{hapticSnap();set(k,df);inp.value=df;rangeFill(inp);commit();syncUI();schedule()};
     inp.addEventListener('dblclick',zero);val.onclick=zero;
   });
 }
@@ -3628,7 +3669,7 @@ function buildAdjRows(){
     return;
   }
   if(adjGroup==='mask'){
-    const M=S.adj._mask;
+    const M=S.adj._mask;maskSig=M.type;
     $('#adjRows').innerHTML=`<div class="seg" id="maskType">${[['off','Off'],['radial','Radial'],['linear','Linear']].map(([k,n])=>`<button data-t="${k}">${n}</button>`).join('')}</div>
       <p class="note">Drag on the photo to move the mask centre · shape it with the sliders</p>
       <div id="maskRows"></div>
@@ -3636,12 +3677,18 @@ function buildAdjRows(){
       <p class="note">Radial = soft spotlight · Linear = angled gradient band · Outside applies the grade beyond the mask</p>`;
     $$('#maskType button').forEach(b=>{b.classList.toggle('on',M.type===b.dataset.t);b.onclick=()=>{buzz();M.type=b.dataset.t;M.on=b.dataset.t!=='off';commit();buildAdjRows();syncUI();schedule()}});
     $$('#maskInv button').forEach(b=>{b.classList.toggle('on',(b.dataset.inv==='out')===!!M.inv);b.onclick=()=>{buzz();M.inv=b.dataset.inv==='out';commit();schedule();syncUI()}});
-    const rows=[['exp','Exposure','i-exp',-100,100],['temp','Warmth','i-temp',-100,100],['sat','Saturation','i-sun',-100,100],['r','Size','i-size',5,100],['feather','Feather','i-blur',0,100],['ang','Angle','i-rotl',0,360]];
-    $('#maskRows').innerHTML=rows.filter(r=>r[0]!=='ang'||M.type==='linear').map(r=>`<div class="arow" data-k="${r[0]}"><span class="ai">${ico(r[2])}</span><span class="an">${r[1]}</span><div class="rng"><input type="range" min="${r[3]}" max="${r[4]}" step="1"></div><b>0</b></div>`).join('');
-    $$('#maskRows .arow').forEach(row=>{const k=row.dataset.k,inp=row.querySelector('input'),val=row.querySelector('b'),pc=(k==='r'||k==='feather');
-      inp.value=pc?Math.round((M[k]||0)*100):M[k]??0;rangeFill(inp);val.textContent=inp.value;
-      inp.addEventListener('input',()=>{M[k]=pc?(+inp.value)/100:+inp.value;rangeFill(inp);val.textContent=inp.value;row.classList.toggle('mod',!!+inp.value);schedule()});
-      inp.addEventListener('change',()=>commit())});
+    const rows=[['exp','Exposure','exp',-100,100,0],['temp','Warmth','temp',-100,100,0],['sat','Saturation','sun',-100,100,0],['r','Size','size',5,100,45],['feather','Feather','blur',0,100,35],['ang','Angle','rotl',0,360,0]];
+    $('#maskRows').innerHTML=rows.filter(r=>r[0]!=='ang'||M.type==='linear').map(r=>`<div class="arow" data-k="${r[0]}"><span class="ai">${ico(r[2])}</span><span class="an">${r[1]}</span><div class="rng"><input type="range" min="${r[3]}" max="${r[4]}" step="1"></div><b title="Tap to reset">0</b></div>`).join('');
+    $$('#maskRows .arow').forEach(row=>{const k=row.dataset.k,inp=row.querySelector('input'),val=row.querySelector('b'),pc=(k==='r'||k==='feather'),df=rows.find(r=>r[0]===k)[5];
+      /* undo/redo swaps S for a fresh object, so the mask is read and written at call time */
+      const get=()=>{const m=S.adj._mask||{};return pc?Math.round((m[k]||0)*100):(m[k]??0)},put=v=>{const m=S.adj._mask;if(m)m[k]=pc?v/100:v};
+      const show=()=>{const v=get();if(document.activeElement!==inp){inp.value=v;rangeFill(inp)}val.textContent=v;row.classList.toggle('mod',v!==df)};
+      row._show=show;show();
+      inp.addEventListener('input',()=>{const v=+inp.value;put(v);rangeFill(inp);val.textContent=v;row.classList.toggle('mod',v!==df);schedule()});
+      inp.addEventListener('change',()=>commit());
+      const zero=()=>{hapticSnap();put(df);inp.value=df;rangeFill(inp);commit();syncUI();schedule()};
+      inp.addEventListener('dblclick',zero);val.onclick=zero;
+    });
     return;
   }
   if(adjGroup==='replace'){
@@ -3734,7 +3781,7 @@ function buildAdjRows(){
     inp.value=S.adj[k]||0;inp.bubFmt=v=>fmtV(k,v);rangeFill(inp);if(typeof enhanceRange==='function')enhanceRange(inp);
     inp.addEventListener('input',()=>{const v=+inp.value;S.adj[k]=v;rangeFill(inp);val.textContent=fmtV(k,v);row.classList.toggle('mod',v!==0);schedule()});
     inp.addEventListener('change',()=>{commit();syncUI()});
-    const zero=()=>{hapticSnap();S.adj[k]=0;commit();syncUI();schedule()};
+const zero=()=>{hapticSnap();S.adj[k]=0;inp.value=0;rangeFill(inp);commit();syncUI();schedule()};
     inp.addEventListener('dblclick',zero);val.onclick=zero;
   });
 }
@@ -3895,8 +3942,8 @@ function syncUI(){
   $$('#adjSeg button').forEach(b=>{const g=GROUPS.find(x=>x[0]===b.dataset.g);b.classList.toggle('on',g[0]===adjGroup);b.classList.toggle('has',g[0]==='curves'?curvesModified(S.curves):g[0]==='wheels'?(S.adj._wheels&&['sh','md','hi'].some(z=>S.adj._wheels[z]&&(S.adj._wheels[z].s||S.adj._wheels[z].l))):g[0]==='mask'?!!(S.adj._mask&&S.adj._mask.on):g[0]==='relight'?!!(S.adj._light&&S.adj._light.on):g[0]==='double'?!!(S.dbl&&S.dbl.on&&dblImg):g[0]==='replace'?(S.adj._repl||[]).some(e=>e.dh||e.ds||e.dl):g[2].some(k=>S.adj[k]!==0))});
   $$('#adjRows .arow').forEach(row=>{const k=row.dataset.k,inp=row.querySelector('input'),v=S.adj[k];
     if(typeof v==='number'){if(document.activeElement!==inp){inp.value=v;rangeFill(inp)}row.querySelector('b').textContent=fmtV(k,v);row.classList.toggle('mod',v!==0)}
-    else{const m=S.adj._mask&&S.adj._mask[k];if(adjGroup!=='mask'||typeof m!=='number')return;const v=(k==='r'||k==='feather')?Math.round(m*100):m;
-      if(document.activeElement!==inp){inp.value=v;rangeFill(inp)}row.querySelector('b').textContent=v;row.classList.toggle('mod',!!v)}});
+    else if(row._show)row._show()});
+  if(adjGroup==='mask'&&$('#maskType')){const M=S.adj._mask||{};$$('#maskType button').forEach(b=>b.classList.toggle('on',M.type===b.dataset.t));$$('#maskInv button').forEach(b=>b.classList.toggle('on',(b.dataset.inv==='out')===!!M.inv))}
   if(adjGroup==='relight'||adjGroup==='double'||adjGroup==='replace'){if(fxSig!==fxSigNow())buildAdjRows();syncFxUI()}
   if(adjGroup==='curves'&&tab==='adjust')drawCurves();
   // filters
@@ -3990,15 +4037,18 @@ dimInput('w');dimInput('h');
 $('#lockBtn').onclick=()=>{buzz();S.lock=!S.lock;if(S.lock&&S.out){const p=cropPx();S.out.h=Math.max(1,Math.round(S.out.w*p.h/p.w))}commit();syncUI();schedule();toast(S.lock?'Aspect ratio locked':'Aspect ratio unlocked',S.lock?'lock':'unlock')};
 
 function rotate(dir){ // dir: +1 visual clockwise
+  if(!img)return;
   buzz();const vis=mirrored()?-dir:dir;S.rot=(S.rot+vis*90+360)%360;
   const c=S.crop;S.crop=dir>0?{x:1-(c.y+c.h),y:c.x,w:c.h,h:c.w}:{x:c.y,y:1-(c.x+c.w),w:c.h,h:c.w};
   if(S.ratio==='orig')S.ratio='orig';else if(S.ratio!=='free'){const [a,b]=S.ratio.split(':');S.ratio=b+':'+a}
   if(S.out)S.out={w:S.out.h,h:S.out.w};
   geoCache.key='';commit();syncUI();schedule();
 }
+/* Flips keep the crop on the same part of the picture: the crop box is mirrored with the photo. */
+function flipH(){if(!img)return;buzz();S.flipH=!S.flipH;S.crop.x=1-S.crop.x-S.crop.w;commit();syncUI();schedule()}
+function flipV(){if(!img)return;buzz();S.flipV=!S.flipV;S.crop.y=1-S.crop.y-S.crop.h;commit();syncUI();schedule()}
 $('#rotL').onclick=()=>rotate(-1);$('#rotR').onclick=()=>rotate(1);
-$('#flipH').onclick=()=>{buzz();S.flipH=!S.flipH;S.crop.x=1-S.crop.x-S.crop.w;commit();syncUI();schedule()};
-$('#flipV').onclick=()=>{buzz();S.flipV=!S.flipV;S.crop.y=1-S.crop.y-S.crop.h;commit();syncUI();schedule()};
+$('#flipH').onclick=flipH;$('#flipV').onclick=flipV;
 $('#cropReset').onclick=()=>{buzz();Object.assign(S,{rot:0,flipH:false,flipV:false,angle:0,crop:{x:0,y:0,w:1,h:1},ratio:'free',out:null});commit();syncUI();schedule()};
 
 // Text Studio — curated out-of-the-box styles
@@ -4032,7 +4082,8 @@ function ingestWm(file,repl){
       const max=1024,sc=Math.min(1,max/Math.max(im.naturalWidth||1,im.naturalHeight||1));
       const w=Math.max(1,Math.round((im.naturalWidth||1)*sc)),h=Math.max(1,Math.round((im.naturalHeight||1)*sc));
       const c=mk(w,h),x=c.getContext('2d');x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';x.drawImage(im,0,0,w,h);
-      const keep=/png|webp|gif|svg/i.test(file.type||'');
+      const kind=file.type||(/\.(png|webp|gif|svg)$/i.test(file.name||'')?'image/png':'');   /* no MIME type: fall back to the file name so a transparent mark stays transparent */
+      const keep=/png|webp|gif|svg/i.test(kind);
       let src;try{src=keep?c.toDataURL('image/png'):c.toDataURL('image/jpeg',.9)}catch(err){toast('Could not read that image','x');return}
       const label=(file.name||'Mark').replace(/\.[^.]+$/,'').slice(0,18)||'Mark';
       if(repl){const t=curText();if(!t||t.kind!=='img')return;if(t.src)wmCache.delete(t.src);t.src=src;t.text=label;commit();syncUI();schedule();return}
@@ -4269,7 +4320,9 @@ function autoEnhance(){
   if(!img)return;buzz();
   const c=geoRender(prevSrc,prevScale,160,Math.max(1,Math.round(160*cropPx().h/cropPx().w)),S.crop,S),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
   let sum=0,sq=0,n=0,sat=0;const hist=new Uint32Array(256);
-  for(let i=0;i<d.length;i+=4){const l=.2126*d[i]+.7152*d[i+1]+.0722*d[i+2];hist[l|0]++;sum+=l;sq+=l*l;n++;sat+=(Math.max(d[i],d[i+1],d[i+2])-Math.min(d[i],d[i+1],d[i+2]))}
+  for(let i=0;i<d.length;i+=4){if(d[i+3]<8)continue;   /* see-through pixels carry no colour: they must not drag the average down */
+    const l=.2126*d[i]+.7152*d[i+1]+.0722*d[i+2];hist[l|0]++;sum+=l;sq+=l*l;n++;sat+=(Math.max(d[i],d[i+1],d[i+2])-Math.min(d[i],d[i+1],d[i+2]))}
+  if(!n){toast('Nothing visible to measure','x');return}
   const mean=sum/n/255,sd=Math.sqrt(sq/n-(sum/n)**2)/255,ms=sat/n/255;
   let acc=0,lo=0,hi2=255;for(let i=0;i<256;i++){acc+=hist[i];if(acc<n*.02)lo=i;if(acc<n*.98)hi2=i}
   S.adj={...S.adj,exposure:Math.round(clamp((.48-mean)*120,-45,45)),contrast:Math.round(clamp((.23-sd)*160,-15,35)),
@@ -4599,8 +4652,8 @@ function clearSecond(){closeBmp(dblPrev);dblImg=null;dblPrev=null;dblName='';dbl
 $('#dblIn').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   if(f.type&&!f.type.startsWith('image/')){toast('That file is not an image','x');return}
   const url=URL.createObjectURL(f),im=new Image();
-  im.onload=()=>setSecond(im,f.name,f);
-  im.onerror=()=>toast('Unsupported format — try JPG, PNG or WEBP','x');
+  im.onload=()=>setSecond(im,f.name,f).finally(()=>URL.revokeObjectURL(url));
+  im.onerror=()=>{URL.revokeObjectURL(url);toast('Unsupported format — try JPG, PNG or WEBP','x')};
   im.src=url};
 $('#bOpen').onclick=openFile;$('#eOpen').onclick=openFile;$('#dropZone').onclick=openFile;
 $('#ePaste').onclick=async()=>{try{const items=await navigator.clipboard.read();const t=items.flatMap(i=>i.types).find(t=>t.startsWith('image/'));if(!t)return toast('No image found in the clipboard','copy');const b=await items.find(i=>i.types.includes(t)).getType(t);loadFile(new File([b],'clipboard.'+(t.split('/')[1]||'png'),{type:t}))}catch(e){toast('Clipboard needs permission — long-press and paste instead','copy')}};
@@ -4639,12 +4692,12 @@ const PAL_CMDS=[
   {t:'Zoom out',k:'smaller',h:'-',a:'zoomout',run:()=>zoomAt(Z.z/1.3,innerWidth/2,innerHeight/2,true)},
   {t:'Toggle split compare',k:'before after slider',h:'V',a:'split',run:()=>{if(!img)return;if(tab==='crop')setTab('adjust');splitOn=!splitOn;$('#bCompare').classList.toggle('split',splitOn);if(splitOn)splitPos=.5;updateOverlays();paintView();toast(splitOn?'Split view — drag the handle':'Split view off','compare')}},
   {t:'Auto-enhance',k:'magic fix wand',h:'A',a:'auto',run:()=>autoEnhance()},
-  {t:'Reset curves',k:'tone curve clear linear',h:'',run:()=>{S.curves=DEF_CURVES();commit();syncUI();schedule();toast('Curves reset','reset')}},
+  {t:'Reset curves',k:'tone curve clear linear',h:'',run:()=>{if(!img)return;S.curves=DEF_CURVES();commit();syncUI();schedule();toast('Curves reset','reset')}},
   {t:'Reset all edits',k:'clear everything start over',h:'',run:()=>{if(!img)return;const u=S.unit,d=S.dpi;S=fresh();S.unit=u;S.dpi=d;selText=-1;selRed=-1;splitOn=false;$('#bCompare').classList.remove('split');commit();syncUI();schedule();toast('All edits reset — undo to restore','reset')}},
-  {t:'Rotate right',k:'turn clockwise crop',h:'R',a:'rotr',run:()=>{if(tab!=='crop')setTab('crop');rotate(1)}},
-  {t:'Rotate left',k:'turn counter crop',h:'Shift R',a:'rotl',run:()=>{if(tab!=='crop')setTab('crop');rotate(-1)}},
-  {t:'Flip horizontal',k:'mirror crop',h:'X',a:'fliph',run:()=>{if(tab!=='crop')setTab('crop');S.flipH=!S.flipH;commit();syncUI();schedule()}},
-  {t:'Flip vertical',k:'mirror crop',h:'Shift X',a:'flipv',run:()=>{if(tab!=='crop')setTab('crop');S.flipV=!S.flipV;commit();syncUI();schedule()}},
+  {t:'Rotate right',k:'turn clockwise crop',h:'R',a:'rotr',run:()=>{if(!img)return;if(tab!=='crop')setTab('crop');rotate(1)}},
+  {t:'Rotate left',k:'turn counter crop',h:'Shift R',a:'rotl',run:()=>{if(!img)return;if(tab!=='crop')setTab('crop');rotate(-1)}},
+  {t:'Flip horizontal',k:'mirror crop',h:'X',a:'fliph',run:()=>{if(!img)return;if(tab!=='crop')setTab('crop');flipH()}},
+  {t:'Flip vertical',k:'mirror crop',h:'Shift X',a:'flipv',run:()=>{if(!img)return;if(tab!=='crop')setTab('crop');flipV()}},
   {t:'Toggle crop guides',k:'grid thirds',h:'G',a:'guides',run:()=>{PREF.guides=!PREF.guides;savePrefs();applyPrefs();syncSettings();toast(PREF.guides?'Guides on':'Guides off','check')}},
   {t:'Hide / show UI',k:'clean fullscreen lights out',h:'H',a:'hide',run:()=>toggleUI()},
   {t:'All shortcuts & gestures',k:'help keyboard touch',h:'?',a:'shortcuts',run:()=>openSheet('kbd')},
@@ -4737,8 +4790,8 @@ const KEY_RUN={
   hide:()=>toggleUI(),guides:()=>{PREF.guides=!PREF.guides;savePrefs();applyPrefs();syncSettings();toast(PREF.guides?'Guides on':'Guides off','check')},
   auto:()=>{if(tab==='adjust')autoEnhance()},
   curves:()=>{if(tab==='adjust'){adjGroup='curves';buildAdjRows();syncUI();const cv=$('#curveCv');if(cv)cv.focus()}},
-  rotr:()=>{if(tab==='crop')rotate(1)},rotl:()=>{if(tab==='crop')rotate(-1)},
-  fliph:()=>{if(tab==='crop'){S.flipH=!S.flipH;commit();syncUI();schedule()}},flipv:()=>{if(tab==='crop'){S.flipV=!S.flipV;commit();syncUI();schedule()}}
+  rotr:()=>{if(img&&tab==='crop')rotate(1)},rotl:()=>{if(img&&tab==='crop')rotate(-1)},
+  fliph:()=>{if(img&&tab==='crop')flipH()},flipv:()=>{if(img&&tab==='crop')flipV()}
 };
 TABS.forEach((t,i)=>{KEY_RUN['tab'+(i+1)]=()=>setTab(TABS[i])});
 const KEY_ANY=new Set(['palette','undo','redo','download','dlopts','open','export','shortcuts']);   // these work without a photo
@@ -5166,18 +5219,24 @@ $('#lutIn').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)ingest
 function saveImage(file){if(!PREF.autosave)return;IDB.set('img',{blob:file,name:file.name||'image',label:nameBase(),type:file.type,size:file.size,t:Date.now()}).then(()=>IDB.set('state',JSON.parse(JSON.stringify(S)))).catch(()=>{})}
 let saveT;function saveState(){if(!PREF.autosave||!img)return;clearTimeout(saveT);saveT=setTimeout(()=>{IDB.set('state',JSON.parse(JSON.stringify(S))).catch(()=>{})},500)}
 function ago(t){const m=Math.round((Date.now()-t)/60000);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' d ago'}
+let resumeUrl=null,resumeTok=0;
+/* Drops the resume card and releases the blob URL behind its thumbnail. */
+function clearResume(){resumeTok++;if(resumeUrl){try{URL.revokeObjectURL(resumeUrl)}catch(e){}resumeUrl=null}const s=$('#resumeSlot');if(s)s.innerHTML=''}
+
 async function showResume(){
   await loadLuts();renderLutList();
-  const slot=$('#resumeSlot');slot.innerHTML='';if(!PREF.autosave)return;
+  const slot=$('#resumeSlot');clearResume();if(!PREF.autosave)return;const tok=resumeTok;
   try{const d=await IDB.get('img');if(!d||!d.blob)return;const st=await IDB.get('state');const s2=await IDB.get('img2').catch(()=>null);
-    const url=URL.createObjectURL(d.blob);
+    if(tok!==resumeTok)return;   /* the saved session was cleared while we were reading it */
+    resumeUrl=URL.createObjectURL(d.blob);const url=resumeUrl;
     const label=d.label||seqLabel();
-    slot.innerHTML=`<div class="resume" id="resumeCard" role="button" tabindex="0"><img src="${url}" alt=""><div style="min-width:0"><b>Continue editing</b><small>${esc(label)} · ${ago(d.t)}</small></div><span class="go">${ico('play')}</span><button class="x" id="resumeX" title="Discard">${ico('x')}</button></div>`;
-    $('#resumeCard').onclick=async e=>{if(e.target.closest('#resumeX')){IDB.del('img');IDB.del('state');IDB.del('img2');slot.innerHTML='';return}
+    slot.innerHTML=`<div class="resume" id="resumeCard" role="button" tabindex="0"><img src="${url}" alt=""><div style="min-width:0"><b>Continue editing</b><small>${esc(label)} · ${ago(d.t)}</small></div><span class="go">${ico('play')}</span><button class="x" id="resumeX" title="Discard" aria-label="Discard saved session">${ico('x')}</button></div>`;
+    $('#resumeCard').onclick=async e=>{if(e.target.closest('#resumeX')){IDB.del('img');IDB.del('state');IDB.del('img2');clearResume();return}
       const ext=(d.name&&d.name.includes('.'))?d.name.slice(d.name.lastIndexOf('.')):'.jpg';
       let second=null;
-      if(s2&&s2.blob){try{second={im:await new Promise((res,rej)=>{const u=URL.createObjectURL(s2.blob),im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src=u}),name:s2.name,blob:s2.blob}}catch(_){}}
-      loadFile(new File([d.blob],label+ext,{type:d.type||d.blob.type}),{state:st||null,second})};
+      if(s2&&s2.blob){try{second={im:await new Promise((res,rej)=>{const u=URL.createObjectURL(s2.blob),im=new Image();im.onload=()=>{URL.revokeObjectURL(u);res(im)};im.onerror=e=>{URL.revokeObjectURL(u);rej(e)};im.src=u}),name:s2.name,blob:s2.blob}}catch(_){}}
+loadFile(new File([d.blob],label+ext,{type:d.type||d.blob.type}),{state:st||null,second})};
+    $('#resumeCard').onkeydown=e=>{if(e.target!==e.currentTarget)return;if(e.key==='Enter'||e.key===' '){e.preventDefault();e.currentTarget.click()}};   /* keyboard: Enter / Space resume */
   }catch(e){}
 }
 
@@ -5240,11 +5299,12 @@ $('#setReset').onclick=()=>{
     resetArmed=now;b.innerHTML='<svg class="ico"><use href="#i-reset"/></svg>Tap again to confirm';b.classList.add('danger');
     clearTimeout(resetT);resetT=setTimeout(()=>{b.innerHTML='<svg class="ico"><use href="#i-reset"/></svg>Reset Lumiere';b.classList.remove('danger')},3600);return;
   }
+  clearTimeout(saveT);   /* a pending auto-save must not write the session back after it was deleted */
   ['prefs','looks','dl','seq','pv','split','recentColors','gripSeen','hinted'].forEach(k=>{try{localStorage.removeItem('lumiere.'+k)}catch(e){}});
-  Promise.all([IDB.del('img'),IDB.del('state')]).catch(()=>{}).then(()=>location.reload());
+  Promise.all([IDB.del('img'),IDB.del('state'),IDB.del('img2'),IDB.del('luts')]).catch(()=>{}).then(()=>location.reload());
 };
-$('#setAuto').onclick=()=>{PREF.autosave=!PREF.autosave;savePrefs();syncSettings();if(!PREF.autosave){IDB.del('img').catch(()=>{});IDB.del('state').catch(()=>{});$('#resumeSlot').innerHTML=''}toast(PREF.autosave?'Auto-save on':'Auto-save off — saved session cleared','check')};
-$('#setClear').onclick=()=>{IDB.del('img').catch(()=>{});IDB.del('state').catch(()=>{});IDB.del('img2').catch(()=>{});$('#resumeSlot').innerHTML='';toast('Saved session cleared','trash')};
+$('#setAuto').onclick=()=>{PREF.autosave=!PREF.autosave;savePrefs();syncSettings();if(!PREF.autosave){IDB.del('img').catch(()=>{});IDB.del('state').catch(()=>{});clearResume()}toast(PREF.autosave?'Auto-save on':'Auto-save off — saved session cleared','check')};
+$('#setClear').onclick=()=>{IDB.del('img').catch(()=>{});IDB.del('state').catch(()=>{});IDB.del('img2').catch(()=>{});clearResume();toast('Saved session cleared','trash')};
 $('#bSettings').onclick=()=>{buzz();openSheet('set')};
 applyPrefs();showResume();
 /* boot: the app stays behind the veil until the launch animation has finished, then the logo docks
@@ -5344,6 +5404,6 @@ setTimeout(()=>GLX.warm(),900);
 enhanceAll();$$('input[type=range]').forEach(rangeFill);setTab('resize');
 })();
 </script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a67b3fceaa05d99d',t:'MTc5Njg5NTIxOA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a67b3fceaa05d99d',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
 </body>
 </html>
